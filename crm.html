@@ -692,12 +692,20 @@ let arData = null;
 function loadArCard(who){
   if(arData){ renderAr(who); return; }
   setBody("arBody", '<div class="loading">Loading AR\u2026</div>');
-  // Read AR from Firebase cmh_ar (populated by the AR Automation's pushArToFirebase).
-  // Reliable, same-origin auth as the other cards \u2014 no cross-origin /exec fetch (which 404'd intermittently).
-  onValue(ref(db, "cmh_ar"), snap => {
-    arData = snap.val() || { rows: [] };
-    if(viewRep && viewRep.role === "HCA") renderAr(viewRep);
-  }, err => setBody("arBody", '<div class="soon">AR unavailable right now.</div>'));
+  /* 2026-12-01 D-165: read the SAME live AR list the AR Collections page reads (?action=list), so the card can
+     never show invoices the page no longer has (Amber $32.5k, Adam $5,263 phantoms on 12/1 were a stale cmh_ar copy).
+     Two tries; only if both fail, fall back to Firebase cmh_ar and say how old that copy is. */
+  const done = (data, stale) => { arData = data; arData._stale = stale || ""; if(viewRep && viewRep.role === "HCA") renderAr(viewRep); };
+  const fromFirebase = () => onValue(ref(db, "cmh_ar"), snap => {
+    const d = snap.val() || { rows: [] };
+    const at = d.updated ? new Date(d.updated) : null;
+    done(d, "Live AR list unreachable \u2014 showing the saved copy" + (at && !isNaN(at) ? " from " + at.toLocaleString("en-US",{month:"numeric",day:"numeric",hour:"numeric",minute:"2-digit"}) : "") + "; it may be out of date.");
+  }, err => setBody("arBody", '<div class="soon">AR unavailable right now.</div>'), { onlyOnce: true });
+  const tryLive = n => fetch(AR_EXEC + "?action=list&v=" + Date.now(), { redirect: "follow" })
+    .then(r => { if(!r.ok) throw new Error("HTTP " + r.status); return r.json(); })
+    .then(d => { if(!d || !Array.isArray(d.rows)) throw new Error("bad AR payload"); done(d, ""); })
+    .catch(e => n > 1 ? setTimeout(() => tryLive(n - 1), 1500) : fromFirebase());
+  tryLive(2);
 }
 function lastName(n){ const p = String(n||"").trim().split(/\s+/); return p.length ? norm(p[p.length-1]) : ""; }
 function renderAr(who){
@@ -710,7 +718,7 @@ function renderAr(who){
   const total  = rows.reduce((s,r)=> s + (Number(r.balance)||0), 0);
   const oldest = rows.reduce((m,r)=> Math.max(m, Number(r.days)||0), 0);
   setBody("arBody", `<div class="metrics">${metric("$"+Math.round(total).toLocaleString(),"Balance","red")}${metric(rows.length,"Invoices","red")}${metric(oldest||"—","Oldest days","red")}</div>`);
-  $("arNote").textContent = rows.length ? "" : "No open AR for this name.";
+  $("arNote").textContent = arData._stale ? arData._stale : (rows.length ? "" : "No open AR for this name.");
 }
 
 /* MY SCHEDULE: planned day from the weekly HCA schedule (effective week of Sun 9/27/26).
