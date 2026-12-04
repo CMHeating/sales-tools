@@ -186,7 +186,7 @@
   <header class="hero">
     <div class="hero-top">
       <h1>Rebate <span>Hub</span></h1>
-      <div class="checked-badge">✓ Checked 2026-11-19</div>
+      <div class="checked-badge">✓ Checked 2026-11-19 · Deadlines swept 2026-12-04</div>
     </div>
     <p class="subtitle">Rebate Hub — CM Heating. Every rebate we can quote, in one place.</p>
     <div class="standing-rule">
@@ -208,21 +208,21 @@
   <div class="actnow" id="act-now">
     <div class="actnow-head">
       <h2>⚑ Act now</h2>
-      <p>Deadlines in play right now</p>
+      <p id="actnow-status">Deadlines in play right now</p>
     </div>
     <div class="actnow-grid">
       <div class="actnow-item">
-        <span class="deadline">Sales close Tue Nov 25, 2026</span>
+        <span class="deadline" data-until="2026-12-31">Install + claim by Dec 31, 2026</span>
         <h3>Mitsubishi Fall Rebate</h3>
-        <p><span class="counts">80 open estimates · 47 customers</span> — open quotes broken out per HCA in the campaign sheet.</p>
-        <p>Install + claim by <strong>Dec 31, 2026</strong>.</p>
+        <p>Sales window closed <strong>Nov 25, 2026</strong> — in-window sales only from here.</p>
+        <p>Quotes are broken out per HCA in the campaign sheet.</p>
         <a class="btn-link" href="https://docs.google.com/spreadsheets/d/1P3WykxserDpAjIVq9iMOT1i9QZVyDNXIkAh2m2LaF0U" target="_blank" rel="noopener">Open quotes per HCA →</a>
       </div>
       <div class="actnow-item">
-        <span class="deadline closed">Sales window closed Nov 15</span>
+        <span class="deadline" data-until="2026-12-09">Claims due Dec 9, 2026</span>
         <h3>American Standard Fall event</h3>
-        <p>In-window jobs only from here:</p>
-        <p>Install by <strong>Dec 1, 2026</strong> · Claims due <strong>Dec 9, 2026</strong>.</p>
+        <p>Sales window closed <strong>Nov 15</strong> · install window closed <strong>Dec 1, 2026</strong>.</p>
+        <p>Claims only from here, for in-window jobs.</p>
       </div>
     </div>
   </div>
@@ -237,8 +237,9 @@
       <article class="card wide">
         <div class="card-top">
           <h3>Mitsubishi “Fall Rebate” <span class="sub">Diamond Contractor</span></h3>
+          <span class="badge">Sales closed<br>Nov 25</span>
         </div>
-        <p class="window-line">Window: sales Sep 26 – Nov 25, 2026 · Install + claim by Dec 31, 2026</p>
+        <p class="window-line">Window: sales Sep 26 – Nov 25, 2026 (closed) · Install + claim by Dec 31, 2026 — claims window only</p>
 
         <p class="label">$750 homeowner rebate — outdoor units</p>
         <div class="chips">
@@ -283,7 +284,7 @@
           <h3>American Standard “Set the Standard Sales Event,” Fall 2026 <span class="sub">Customer Care Dealers</span></h3>
           <span class="badge">Sales closed<br>Nov 15</span>
         </div>
-        <p class="window-line">Sales Oct 1 – Nov 15, 2026 (closed) · Install by Dec 1, 2026 · Claims due Dec 9, 2026 — claims window only</p>
+        <p class="window-line">Sales Oct 1 – Nov 15, 2026 (closed) · Install by Dec 1, 2026 (closed) · Claims due Dec 9, 2026 — claims window only</p>
         <ul>
           <li>Claims via <strong>American Standard Dealer Rewards</strong> (888-565-7628).</li>
           <li><strong>“Up to $900”</strong> = $850 system + $50 thermostat bonus.</li>
@@ -483,5 +484,23 @@
   </footer>
 
 </div>
+<script>
+// 2026-12-04: a dated deadline ([data-until] = last valid day) relabels itself once passed, and the Act now header counts what's still live, so the page can't keep advertising a closed window if a sweep is missed.
+(function () {
+  var d = new Date();
+  var today = d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+  var live = 0;
+  document.querySelectorAll("[data-until]").forEach(function (el) {
+    if (today > el.getAttribute("data-until")) {
+      el.classList.add("closed");
+      el.textContent = "Passed — " + el.textContent;
+    } else {
+      live++;
+    }
+  });
+  var status = document.getElementById("actnow-status");
+  if (status) status.textContent = live ? live + (live === 1 ? " deadline" : " deadlines") + " in play right now" : "No deadlines in play — this section is due a sweep";
+})();
+</script>
 </body>
 </html>
