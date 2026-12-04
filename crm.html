@@ -4,7 +4,16 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <title>HCA CRM | CM Heating</title>
-<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&family=Playfair+Display:wght@600;700&display=swap" rel="stylesheet" />
+<!-- 2026-12-04 speed pass: warm the connections and start the Firebase SDK download in parallel with the page;
+     the font CSS no longer blocks first paint (display=swap already showed the fallback font until the font arrived). -->
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link rel="dns-prefetch" href="https://install-availability-tracker-default-rtdb.firebaseio.com" />
+<link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js" />
+<link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.12.0/firebase-database.js" />
+<link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js" />
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&family=Playfair+Display:wght@600;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'" />
+<noscript><link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&family=Playfair+Display:wght@600;700&display=swap" rel="stylesheet" /></noscript>
 <style>
 :root{--bg:#0a1628;--panel:#131f33;--line:rgba(255,255,255,.11);--muted:rgba(255,255,255,.62);--muted2:rgba(255,255,255,.38);--orange:#c97d10;--green:#22c55e;--yellow:#f59e0b;--red:#ef4444;--blue:#3b82f6}
 *,*::before,*::after{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
@@ -1266,8 +1275,11 @@ async function loadScoreCard(who){
   if(!who || who.role !== "HCA" || !who.email) return;
   if(!isGoogle()){ el.hidden = false; el.innerHTML = '<div class="sc-note">Sign in with your @cmheating.com Google account to see your score.</div>'; return; }
   try{
-    const d = await get(ref(db, "cmh_hca_scorecard/design")); scoreDesign = d.val() || {};
-    const snap = await get(ref(db, "cmh_hca_scorecard/hcas/" + emailKeyOf(who.email)));
+    /* 2026-12-04 speed pass: both reads go out together (one round trip, not two); results are used in the same order as before. */
+    const pDesign = get(ref(db, "cmh_hca_scorecard/design")), pRow = get(ref(db, "cmh_hca_scorecard/hcas/" + emailKeyOf(who.email)));
+    pRow.catch(() => {});   // handled by the await below; stops an "unhandled rejection" if the design read fails first
+    const d = await pDesign; scoreDesign = d.val() || {};
+    const snap = await pRow;
     if(seq !== scoreSeq) return;
     const r = snap.val();
     el.innerHTML = r ? scoreHtml(r, scoreDesign) : '<div class="sc-note">No score yet. It updates through the day and every night after 9 PM.</div>';
