@@ -80,7 +80,6 @@ Use full first names where a partial name like Jo would be ambiguous.
 | Sabrina | sabrina.kennard@cmheating.com |
 | Jen | jennifer@cmheating.com |
 | Brittny | bmiller@cmheating.com |
-| Vanessa | vanessa.williams@cmheating.com |
 
 ## Approved HCAs
 
@@ -249,8 +248,8 @@ Edit that file in place. Roster entries in the live page are JSON-shaped objects
 
     {
       "role": "ADMIN",
-      "name": "Vanessa",
-      "email": "vanessa.williams@cmheating.com"
+      "name": "Brittny",
+      "email": "bmiller@cmheating.com"
     },
 
 Step 4 — prove nothing else moved:
