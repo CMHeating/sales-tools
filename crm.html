@@ -761,9 +761,30 @@ const SCHED_DAY_EVENTS = {
 };
 /* Vacations / PTO. from = first day (fromHour = leaves at that hour that day), to = last day off, back = return date shown to the HCA. */
 const SCHED_TIME_OFF = {
-  "Adam Weberg": [ { from:"2026-10-22", fromHour:14, rideEnd:12, holdFrom:12, to:"2026-10-29", back:"Fri 10/30" } ]
+  "Adam Weberg": [ { from:"2026-10-22", fromHour:14, rideEnd:12, holdFrom:12, to:"2026-10-29", back:"Fri 10/30" } ],
+  /* Geoff 12/20 + 12/21 06:14: Trevor out sick until TBD. Set "to" to his last sick day and "back" to his return. */
+  "Trevor Bohm": [ { from:"2026-12-16", to:"2027-12-31", back:"TBD", label:"OUT SICK" } ]
 };
-const SCHED_NO_MTG = { "2026-11-24":1, "2026-11-25":1 }; /* Geoff 2026-11-21: no sales meetings Thanksgiving week */
+const SCHED_NO_MTG = { "2026-11-24":1, "2026-11-25":1,
+  /* Geoff 12/20 email: no sales meetings or One on Ones Sun 12/20 - Mon 12/28 (Geoff out, back Tue 12/29). */
+  "2026-12-20":1, "2026-12-21":1, "2026-12-22":1, "2026-12-23":1, "2026-12-24":1, "2026-12-26":1,
+  "2026-12-27":1, "2026-12-28":1 };
+const SCHED_NO_OO = SCHED_NO_MTG;   /* same dates: no One on Ones */
+/* One-day changes to an HCA's plan, from the sent weekly schedule email. Keyed by name, then date.
+   ride:true|false  moves or cancels the ride-along that day; tech = who they ride with (default: the usual rotation)
+   rideEnd: hour the ride ends (e.g. 12 on Christmas Eve)   startAt + startNote: late start (partial PTO)
+   After a shortened ride, the rest of the shift opens in 2-hour windows. */
+const SCHED_DAY_OVERRIDES = {
+  /* Week of Sun 12/20 (Geoff 12/20 18:02 email; Trevor change 12/21 06:14) */
+  "Joseph Ruble":    { "2026-12-23": { ride:true, tech:"Austin" } },           /* Fri is Christmas */
+  "Chester Granard": { "2026-12-22": { ride:false }, "2026-12-23": { ride:true, tech:"Alex" } },   /* Alex off Tue from 10:00 */
+  "Samir Khoury":    { "2026-12-22": { ride:true, tech:"Caleb" },
+                       "2026-12-23": { ride:false, startAt:12, startNote:"PTO 8:00–12:00 (approved)" } },
+  "Davis Diosdado":  { "2026-12-24": { rideEnd:12 } },                          /* techs half day Christmas Eve */
+  "Adam Weberg":     { "2026-12-24": { rideEnd:12 } },
+  "Javierre Milo":   { "2026-12-24": { rideEnd:12 } }
+};
+const schedOv = (p, d) => (SCHED_DAY_OVERRIDES[schedName(p)] || {})[schedIso(d)] || {}; /* Geoff 2026-11-21: no sales meetings Thanksgiving week */
 const SCHED_PHONE_OO = iso => (iso >= "2026-11-22" && iso <= "2026-11-28") || iso === "2026-11-30" || iso === "2026-12-04"; /* Geoff 2026-11-21: One on Ones by phone that week; 11/22: also by phone on his PTO days Mon 11/30 + Fri 12/4 */
 const SCHED_HOLIDAYS = { "2026-11-26":"Thanksgiving", "2026-11-27":"Day after Thanksgiving", "2026-12-25":"Christmas", "2027-01-01":"New Year's Day" };
 const HCA_SCHEDULE = {
@@ -836,9 +857,9 @@ function schedPlan(p, d){
   const iso = schedIso(d), v = (SCHED_TIME_OFF[schedName(p)] || []).find(x => x.from <= iso && iso <= x.to);
   if(!v) return schedPlanCore(p, d);
   if(p.days.indexOf(d.getDay()) < 0 && !SCHED_HOLIDAYS[iso]) return schedPlanCore(p, d);
-  if(iso !== v.from || !v.fromHour) return { blocks:[[7,19,"off","VACATION"]], book:0, lines:["Vacation — back " + v.back + "."], sh:null };
+  if(iso !== v.from || !v.fromHour) return { blocks:[[7,19,"off",v.label || "VACATION"]], book:0, lines:[(v.label ? v.label.charAt(0) + v.label.slice(1).toLowerCase() : "Vacation") + " — back " + v.back + "."], sh:null };
   const base = schedPlanCore(p, d), cut = v.fromHour;
-  if(!base.sh || base.sh[0] >= cut) return { blocks:[[7,19,"off","VACATION"]], book:0, lines:["Vacation — back " + v.back + "."], sh:null };
+  if(!base.sh || base.sh[0] >= cut) return { blocks:[[7,19,"off",v.label || "VACATION"]], book:0, lines:[(v.label ? v.label.charAt(0) + v.label.slice(1).toLowerCase() : "Vacation") + " — back " + v.back + "."], sh:null };
   const sh = [base.sh[0], Math.min(base.sh[1], cut)];
   const stop = v.holdFrom || cut;   /* nothing bookable after holdFrom; ride ends at rideEnd */
   let blocks = base.blocks.filter(b => b[2] !== "os" && b[0] < stop).map(b => [b[0], Math.min(b[1], b[2] === "ride" && v.rideEnd ? v.rideEnd : stop), b[2], b[3]]).filter(b => b[1] - b[0] >= (b[2] === "open" || b[2] === "after" ? 2 : 0.25));
@@ -863,8 +884,22 @@ function schedPlanCore(p, d){
   if(SCHED_DAY_EVENTS[schedIso(d)]) return schedEventPlan(p, d, SCHED_DAY_EVENTS[schedIso(d)]);
   const blocks=[], lines=[]; let sh, book;
   const mt = SCHED_NO_MTG[schedIso(d)] ? null : schedMtg(p, d), isM = !!mt, endCap = mt && mt.end;
-  if(dow === p.ride){
-    const tech = p.rot[wk];
+  const ov = schedOv(p, d), rideToday = ov.ride !== undefined ? ov.ride : dow === p.ride;
+  if(rideToday && ov.rideEnd){
+    /* shortened ride (e.g. Christmas Eve): ride from shift start to rideEnd, then 2-hour open windows */
+    const tech = ov.tech || p.rot[wk], r0 = p.crew === "day" ? 7 : 10;
+    sh = [Math.min(r0, p.sh[0]), p.sh[1]]; blocks.push([r0, ov.rideEnd, "ride", "TECH RIDE · " + tech]);
+    lines.push("Tech ride-along with <b>" + esc(tech) + "</b> — meet at " + schedClock(r0) + ", ride until " + schedClock(ov.rideEnd) + ".");
+    let open = 0;
+    for(let t = Math.ceil(ov.rideEnd); t + 2 <= sh[1]; t += 2){ blocks.push([t, t + 2, "after", "Open · after ride"]); open++; }
+    book = Math.min(open, p.cap);
+    if(open) lines.push("Open after the ride: " + schedClock(Math.ceil(ov.rideEnd)) + "–" + schedClock(sh[1]) + ".");
+    if(sh[0] > 7) blocks.unshift([7, sh[0], "os", ""]);
+    if(sh[1] < 19) blocks.unshift([sh[1], 19, "os", ""]);
+    return { blocks, book, lines, sh };
+  }
+  if(rideToday){
+    const tech = ov.tech || p.rot[wk];
     if(isM) blocks.push([mt.at,9,"blk",mt.label]);
     if(p.crew === "day"){
       sh=[isM ? mt.at : 7,16]; blocks.push([isM ? 9 : 7,13.5,"ride","TECH RIDE · "+tech]); blocks.push([14,16,"after","Open · after ride"]);
@@ -879,7 +914,7 @@ function schedPlanCore(p, d){
       else { lines.push("Your day ends at "+schedClock(fin)+" — no appointment after the ride."); book = 0; }
     }
   } else {
-    const ooHere = p.oo[0] === dow && (p.ooSkip || []).indexOf(schedIso(d)) < 0;   /* ooSkip: dates with no One on One (D-84) */
+    const ooHere = p.oo[0] === dow && (p.ooSkip || []).indexOf(schedIso(d)) < 0 && !SCHED_NO_OO[schedIso(d)];   /* ooSkip: dates with no One on One (D-84) */
     if(isM && mt.at === 7){
       /* 7:00 training: day runs 7:00–4:00 for everyone */
       sh=[7, endCap || 16]; blocks.push([7,9,"blk",mt.label]); lines.push(mt.text+". Your day runs 7:00–"+schedClock(sh[1])+".");
@@ -913,7 +948,8 @@ function schedPlanCore(p, d){
       if(sh[1] < 19) blocks.unshift([sh[1],19,"os",""]);
       return { blocks, book, lines, sh };
     }
-    sh = (isM && p.flex) ? [8,16] : p.sh;
+    sh = (isM && p.flex) ? [8,16] : (ov.startAt ? [ov.startAt, p.sh[1]] : p.sh);
+    if(ov.startAt){ lines.push((ov.startNote || "Off") + " — day starts " + schedClock(ov.startAt) + "."); }
     if(isM && p.flex) lines.push("Early shift today: 8–4 for the "+(mt.training ? "training" : "sales meeting")+".");
     if(isM) lines.push(mt.text+".");
     if(ooHere) lines.push("One on One with Geoff at "+ooT(p.oo[1])+(SCHED_PHONE_OO(schedIso(d))?" (phone call)":"")+".");
