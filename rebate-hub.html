@@ -234,6 +234,61 @@
     </div>
     <div class="grid">
 
+      <!-- 2026-12-23 (REQUEST 1352, claude-duet): Mitsubishi Winter Rebate 2027. Source: Gensco REVISED flyer "2027 Winter Rebate.pdf", sha256 a12d1068db30. Contractor cost split left off on purpose. -->
+      <article class="card wide" id="mitsu-winter-2027">
+        <div class="card-top">
+          <h3>Mitsubishi “Winter Rebate” <span class="sub">Gensco · Diamond Contractor</span></h3>
+          <span class="badge green" data-from="2027-01-01" data-after="Live<br>to Feb 25" data-close="2027-02-26" data-closed="Sales closed<br>Feb 25">Starts<br>Jan 1, 2027</span>
+        </div>
+        <p class="window-line"><span data-from="2027-01-01" data-after="" data-close="2027-02-26" data-closed="Sales window ended Feb 25. Qualifying purchases still install + claim by Mar 25, 2027. ">Starts January 1, 2027. </span>Window: sold and invoiced Jan 1 – Feb 25, 2027 · Install + claim by Mar 25, 2027</p>
+
+        <p class="label">$500 homeowner discount</p>
+        <div class="chips">
+          <span class="chip">MUZGX09NLHZ</span><span class="chip">MUZGX12NLHZ</span><span class="chip">MUZGX15NLHZ</span><span class="chip">MUZGX18NLHZ</span><span class="chip">MUZGX24NLHZ</span>
+        </div>
+
+        <p class="label">$750 homeowner discount</p>
+        <div class="chips">
+          <span class="chip">MXZ2D20NLHZ</span><span class="chip">MXZ3D24NLHZ</span><span class="chip">MXZ3D30NLHZ</span>
+        </div>
+
+        <p class="label">$1,200 homeowner discount — fully matched SUZ/SVZ system only</p>
+        <div class="chips">
+          <span class="chip">SUZAA12NLHZ / SVZAP12NL</span><span class="chip">SUZAA18NLHZ / SVZAP18NL</span><span class="chip">SUZAK24NLHZ — 24K match: confirm with Gensco</span><span class="chip">SUZAK30NLHZ / SVZAP30NL</span><span class="chip">SUZAK36NLHZ / SVZAP36NL</span><span class="chip">SUZAK48NLHZ / SVZAP48NL</span>
+        </div>
+
+        <p class="label">$2,000 homeowner discount</p>
+        <div class="chips">
+          <span class="chip">MXZSM36NLHZ</span><span class="chip">MXZSM42NLHZ</span><span class="chip">MXZSM48NLHZ</span><span class="chip">MXZSM60NLHZ</span>
+        </div>
+
+        <p class="label">+$750 more — PAA coil</p>
+        <div class="chips">
+          <span class="chip">PAA-AA24NL</span><span class="chip">PAA-BA24NL</span><span class="chip">PAA-BA30NL</span><span class="chip">PAA-BA36NL</span><span class="chip">PAA-CA36NL</span><span class="chip">PAA-BA42NL</span><span class="chip">PAA-CA42NL</span>
+        </div>
+        <p style="margin:8px 0 0;color:var(--ink-2)">Can be added to an outdoor unit rebate or claimed on its own.</p>
+
+        <p class="label">Rules</p>
+        <ul>
+          <li><strong>Who qualifies:</strong> current Mitsubishi Diamond Contractors who completed Gensco registration before participating. Red Diamond Contractors are excluded (per Gensco's email).</li>
+          <li>Subject to product availability. Check with your local Gensco branch.</li>
+          <li><strong>R-454B equipment only.</strong> R-410A does not qualify.</li>
+          <li>The system must be purchased from Gensco and invoiced between <strong>January 1 and February 25, 2027</strong>.</li>
+          <li>Homeowner sales only. No builder, contractor or commercial sales.</li>
+          <li>Retail homeowner discount, taken off the installation price. Show it on the homeowner's invoice. The claim needs it.</li>
+          <li>Claims go through <strong>GenscoCustomer.com</strong>. The claim center opens January 1.</li>
+        </ul>
+
+        <div class="pending">
+          <strong>Open — confirm before quoting the 24K system</strong>
+          The flyer pairs SUZAK24NLHZ with SVZAP48NL. Every other pair matches in size, so this may be a typo. Quote it as "24K match: confirm with Gensco" until Gensco answers.
+        </div>
+
+        <div class="source">
+          <p>Source: Gensco, revised “2027 Winter Rebate” flyer, received 2026-12-22.</p>
+        </div>
+      </article>
+
       <article class="card wide">
         <div class="card-top">
           <h3>Mitsubishi “Fall Rebate” <span class="sub">Diamond Contractor</span></h3>
@@ -480,7 +535,7 @@
   </div>
 
   <footer>
-    <p><strong>Sources</strong> — Gensco promotions portal (2026-11-19), rebate cheat sheet (verified 2026-11-14), SCL program email (2026-11-17), snopud.com (2026-11-19). Figures change by campaign; when in doubt, check the source before quoting.</p>
+    <p><strong>Sources</strong> — Gensco promotions portal (2026-11-19), rebate cheat sheet (verified 2026-11-14), SCL program email (2026-11-17), snopud.com (2026-11-19), Gensco 2027 Winter Rebate flyer (revised, 2026-12-22). Figures change by campaign; when in doubt, check the source before quoting.</p>
   </footer>
 
 </div>
@@ -497,6 +552,12 @@
     } else {
       live++;
     }
+  });
+  // 2026-12-23: [data-from] = first valid day: from that day on the element shows data-after. Optional [data-close] = first day after the window: from then on it shows data-closed and drops the green badge.
+  document.querySelectorAll("[data-from]").forEach(function (el) {
+    var c = el.getAttribute("data-close");
+    if (c && today >= c) { el.innerHTML = el.getAttribute("data-closed") || ""; el.classList.remove("green"); }
+    else if (today >= el.getAttribute("data-from")) el.innerHTML = el.getAttribute("data-after") || "";
   });
   var status = document.getElementById("actnow-status");
   if (status) status.textContent = live ? live + (live === 1 ? " deadline" : " deadlines") + " in play right now" : "No deadlines in play — this section is due a sweep";
