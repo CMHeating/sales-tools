@@ -763,7 +763,13 @@ const SCHED_DAY_EVENTS = {
 const SCHED_TIME_OFF = {
   "Adam Weberg": [ { from:"2026-10-22", fromHour:14, rideEnd:12, holdFrom:12, to:"2026-10-29", back:"Fri 10/30" } ],
   /* Geoff 12/20 + 12/21 06:14: Trevor out sick until TBD. Set "to" to his last sick day and "back" to his return. */
-  "Trevor Bohm": [ { from:"2026-12-16", to:"2027-12-31", back:"TBD", label:"OUT SICK" } ]
+  "Trevor Bohm": [ { from:"2026-12-16", to:"2027-12-31", back:"TBD", label:"OUT SICK" } ],
+  /* Geoff 12/25 06:59 (via claude-duet REQUEST 0701): Amber off Sun 12/27 through Sun 1/10, back Mon 1/11. */
+  /* Split around Fri 1/1 so New Year's Day keeps its company-holiday label (Geoff 12/25: 12/25 and 1/1 are company holidays). */
+  "Amber Maddalena": [ { from:"2026-12-27", to:"2026-12-31", back:"Mon 1/11", label:"Time off" },
+                       { from:"2027-01-02", to:"2027-01-10", back:"Mon 1/11", label:"Time off" } ],
+  /* Davis PTO Mon 12/28 through Thu 12/31 (Paychex, approved; HCA Schedule Exceptions). Fri 1/1 is the company holiday; back Mon 1/4. */
+  "Davis Diosdado": [ { from:"2026-12-28", to:"2026-12-31", back:"Mon 1/4", label:"Time off" } ]
 };
 const SCHED_NO_MTG = { "2026-11-24":1, "2026-11-25":1,
   /* Geoff 12/20 email: no sales meetings or One on Ones Sun 12/20 - Mon 12/28 (Geoff out, back Tue 12/29). */
