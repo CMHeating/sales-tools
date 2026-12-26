@@ -762,8 +762,8 @@ const SCHED_DAY_EVENTS = {
 /* Vacations / PTO. from = first day (fromHour = leaves at that hour that day), to = last day off, back = return date shown to the HCA. */
 const SCHED_TIME_OFF = {
   "Adam Weberg": [ { from:"2026-10-22", fromHour:14, rideEnd:12, holdFrom:12, to:"2026-10-29", back:"Fri 10/30" } ],
-  /* Geoff 12/20 + 12/21 06:14: Trevor out sick until TBD. Set "to" to his last sick day and "back" to his return. */
-  "Trevor Bohm": [ { from:"2026-12-16", to:"2027-12-31", back:"TBD", label:"OUT SICK" } ],
+  /* Geoff 12/20 + 12/21 06:14: Trevor out sick. Geoff 12/26 08:54 (claude-duet REQUEST 0857): back Mon 12/28. */
+  "Trevor Bohm": [ { from:"2026-12-16", to:"2026-12-27", back:"Mon 12/28", label:"OUT SICK" } ],
   /* Geoff 12/25 06:59 (via claude-duet REQUEST 0701): Amber off Sun 12/27 through Sun 1/10, back Mon 1/11. */
   /* Split around Fri 1/1 so New Year's Day keeps its company-holiday label (Geoff 12/25: 12/25 and 1/1 are company holidays). */
   "Amber Maddalena": [ { from:"2026-12-27", to:"2026-12-31", back:"Mon 1/11", label:"Time off" },
@@ -774,18 +774,24 @@ const SCHED_TIME_OFF = {
 const SCHED_NO_MTG = { "2026-11-24":1, "2026-11-25":1,
   /* Geoff 12/20 email: no sales meetings or One on Ones Sun 12/20 - Mon 12/28 (Geoff out, back Tue 12/29). */
   "2026-12-20":1, "2026-12-21":1, "2026-12-22":1, "2026-12-23":1, "2026-12-24":1, "2026-12-26":1,
-  "2026-12-27":1, "2026-12-28":1 };
+  "2026-12-27":1, "2026-12-28":1,
+  /* Thu 12/31: no sales meetings or One on Ones (claude-duet REQUEST 12/26 0857). Rides and working shifts normal length; half day held for its own card. */
+  "2026-12-31":1 };
 const SCHED_NO_OO = SCHED_NO_MTG;   /* same dates: no One on Ones */
 /* One-day changes to an HCA's plan, from the sent weekly schedule email. Keyed by name, then date.
    ride:true|false  moves or cancels the ride-along that day; tech = who they ride with (default: the usual rotation)
    rideEnd: hour the ride ends (e.g. 12 on Christmas Eve)   startAt + startNote: late start (partial PTO)
    After a shortened ride, the rest of the shift opens in 2-hour windows. */
 const SCHED_DAY_OVERRIDES = {
-  /* Week of Sun 12/20 (Geoff 12/20 18:02 email; Trevor change 12/21 06:14) */
-  "Joseph Ruble":    { "2026-12-23": { ride:true, tech:"Austin" } },           /* Fri is Christmas */
-  "Chester Granard": { "2026-12-22": { ride:false }, "2026-12-23": { ride:true, tech:"Alex" } },   /* Alex off Tue from 10:00 */
+  /* Week of Sun 12/20 (Geoff 12/20 18:02 email; Trevor change 12/21 06:14)
+     Week of Sun 12/27 (Geoff 12/26 08:21, claude-duet REPLY 0822 + REQUEST 0857): Caleb rides Tue, Austin Wed (Fri is New Year's Day); Thu 12/31 rides and shifts normal length (half day held for its own card) */
+  "Joseph Ruble":    { "2026-12-23": { ride:true, tech:"Austin" },             /* Fri is Christmas */
+                       "2026-12-30": { ride:true, tech:"Austin" } },
+  "Chester Granard": { "2026-12-22": { ride:false }, "2026-12-23": { ride:true, tech:"Alex" },   /* Alex off Tue from 10:00 */
+                       "2026-12-29": { ride:true, tech:"Alex", crew:"eve", end:16 } },        /* Alex starts 10:00 (Geoff 12/26) */
   "Samir Khoury":    { "2026-12-22": { ride:true, tech:"Caleb" },
-                       "2026-12-23": { ride:false, startAt:12, startNote:"PTO 8:00–12:00 (approved)" } },
+                       "2026-12-23": { ride:false, startAt:12, startNote:"PTO 8:00–12:00 (approved)" },
+                       "2026-12-29": { ride:true, tech:"Caleb" }, "2026-12-30": { ride:false } },
   "Davis Diosdado":  { "2026-12-24": { rideEnd:12 } },                          /* techs half day Christmas Eve */
   "Adam Weberg":     { "2026-12-24": { rideEnd:12 } },
   "Javierre Milo":   { "2026-12-24": { rideEnd:12 } }
@@ -907,12 +913,12 @@ function schedPlanCore(p, d){
   if(rideToday){
     const tech = ov.tech || p.rot[wk];
     if(isM) blocks.push([mt.at,9,"blk",mt.label]);
-    if(p.crew === "day"){
+    if((ov.crew || p.crew) === "day"){   /* ov.crew: a one-day ride on the other crew's hours */
       sh=[isM ? mt.at : 7,16]; blocks.push([isM ? 9 : 7,13.5,"ride","TECH RIDE · "+tech]); blocks.push([14,16,"after","Open · after ride"]);
       lines.push(isM ? mt.text+", then meet <b>"+esc(tech)+"</b> for the ride-along until 1:30." : "Tech ride-along with <b>"+esc(tech)+"</b> — meet at 7:00, ride until 1:30.", "2:00–4:00 appointment: revisit or tech flip.");
       book = 1;
     } else {
-      const fin = endCap || 18;
+      const fin = endCap || ov.end || 18;
       sh=[isM ? mt.at : 10, fin]; blocks.push([10,15.5,"ride","TECH RIDE · "+tech]);
       if(isM) lines.push(mt.text+".");
       lines.push("Tech ride-along with <b>"+esc(tech)+"</b> — meet at 10:00, ride until 3:30.");
