@@ -794,7 +794,9 @@ const SCHED_DAY_OVERRIDES = {
                        "2026-12-29": { ride:true, tech:"Caleb" }, "2026-12-30": { ride:false } },
   "Davis Diosdado":  { "2026-12-24": { rideEnd:12 } },                          /* techs half day Christmas Eve */
   "Adam Weberg":     { "2026-12-24": { rideEnd:12 } },
-  "Javierre Milo":   { "2026-12-24": { rideEnd:12 } }
+  "Javierre Milo":   { "2026-12-24": { rideEnd:12 } },
+  /* Geoff 12/27 09:04: Trevor back Mon 12/28; Wed 12/30 sales meeting 8:00-9:00, One on One at 9:00, then the ride with Carter. */
+  "Trevor Bohm":     { "2026-12-30": { ooAt:9 } }
 };
 const schedOv = (p, d) => (SCHED_DAY_OVERRIDES[schedName(p)] || {})[schedIso(d)] || {}; /* Geoff 2026-11-21: no sales meetings Thanksgiving week */
 const SCHED_PHONE_OO = iso => (iso >= "2026-11-22" && iso <= "2026-11-28") || iso === "2026-11-30" || iso === "2026-12-04"; /* Geoff 2026-11-21: One on Ones by phone that week; 11/22: also by phone on his PTO days Mon 11/30 + Fri 12/4 */
@@ -914,8 +916,12 @@ function schedPlanCore(p, d){
     const tech = ov.tech || p.rot[wk];
     if(isM) blocks.push([mt.at,9,"blk",mt.label]);
     if((ov.crew || p.crew) === "day"){   /* ov.crew: a one-day ride on the other crew's hours */
-      sh=[isM ? mt.at : 7,16]; blocks.push([isM ? 9 : 7,13.5,"ride","TECH RIDE · "+tech]); blocks.push([14,16,"after","Open · after ride"]);
-      lines.push(isM ? mt.text+", then meet <b>"+esc(tech)+"</b> for the ride-along until 1:30." : "Tech ride-along with <b>"+esc(tech)+"</b> — meet at 7:00, ride until 1:30.", "2:00–4:00 appointment: revisit or tech flip.");
+      /* ov.ooAt: a one-day One on One before the ride; the ride starts an hour later (D-279) */
+      const r0 = ov.ooAt ? ov.ooAt + 1 : (isM ? 9 : 7);
+      sh=[isM ? mt.at : (ov.ooAt || 7),16]; if(ov.ooAt) blocks.push([ov.ooAt, r0, "blk", "ONE ON ONE WITH GEOFF " + schedClock(ov.ooAt)]);
+      blocks.push([r0,13.5,"ride","TECH RIDE · "+tech]); blocks.push([14,16,"after","Open · after ride"]);
+      lines.push(ov.ooAt ? (isM ? mt.text + ". " : "") + "One on One with Geoff at " + schedClock(ov.ooAt) + ", then meet <b>"+esc(tech)+"</b> for the ride-along " + schedClock(r0) + " until 1:30."
+        : isM ? mt.text+", then meet <b>"+esc(tech)+"</b> for the ride-along until 1:30." : "Tech ride-along with <b>"+esc(tech)+"</b> — meet at 7:00, ride until 1:30.", "2:00–4:00 appointment: revisit or tech flip.");
       book = 1;
     } else {
       const fin = endCap || ov.end || 18;
