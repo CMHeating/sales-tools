@@ -769,13 +769,15 @@ const SCHED_TIME_OFF = {
   "Amber Maddalena": [ { from:"2026-12-27", to:"2026-12-31", back:"Mon 1/11", label:"Time off" },
                        { from:"2027-01-02", to:"2027-01-10", back:"Mon 1/11", label:"Time off" } ],
   /* Davis PTO Mon 12/28 through Thu 12/31 (Paychex, approved; HCA Schedule Exceptions). Fri 1/1 is the company holiday; back Mon 1/4. */
-  "Davis Diosdado": [ { from:"2026-12-28", to:"2026-12-31", back:"Mon 1/4", label:"Time off" } ]
+  "Davis Diosdado": [ { from:"2026-12-28", to:"2026-12-31", back:"Mon 1/4", label:"Time off" } ],
+  /* Chester PTO Wed 12/30 (HCA Schedule Exceptions, "PTO (Geoff 12/27)"); back Thu 12/31. */
+  "Chester Granard": [ { from:"2026-12-30", to:"2026-12-30", back:"Thu 12/31", label:"Time off" } ]
 };
 const SCHED_NO_MTG = { "2026-11-24":1, "2026-11-25":1,
   /* Geoff 12/20 email: no sales meetings or One on Ones Sun 12/20 - Mon 12/28 (Geoff out, back Tue 12/29). */
   "2026-12-20":1, "2026-12-21":1, "2026-12-22":1, "2026-12-23":1, "2026-12-24":1, "2026-12-26":1,
   "2026-12-27":1, "2026-12-28":1,
-  /* Thu 12/31: no sales meetings or One on Ones (claude-duet REQUEST 12/26 0857). Rides and working shifts normal length; half day held for its own card. */
+  /* Thu 12/31: no sales meetings or One on Ones (claude-duet REQUEST 12/26 0857). Half day: every working HCA done at 12:00 (Geoff 12/26 12:26, claude-duet REQUEST 1240). */
   "2026-12-31":1 };
 const SCHED_NO_OO = SCHED_NO_MTG;   /* same dates: no One on Ones */
 /* One-day changes to an HCA's plan, from the sent weekly schedule email. Keyed by name, then date.
@@ -784,7 +786,7 @@ const SCHED_NO_OO = SCHED_NO_MTG;   /* same dates: no One on Ones */
    After a shortened ride, the rest of the shift opens in 2-hour windows. */
 const SCHED_DAY_OVERRIDES = {
   /* Week of Sun 12/20 (Geoff 12/20 18:02 email; Trevor change 12/21 06:14)
-     Week of Sun 12/27 (Geoff 12/26 08:21, claude-duet REPLY 0822 + REQUEST 0857): Caleb rides Tue, Austin Wed (Fri is New Year's Day); Thu 12/31 rides and shifts normal length (half day held for its own card) */
+     Week of Sun 12/27 (Geoff 12/26 08:21, claude-duet REPLY 0822 + REQUEST 0857): Caleb rides Tue, Austin Wed (Fri is New Year's Day); Thu 12/31 half day, rides end at 12:00 (Geoff 12/26 12:26) */
   "Joseph Ruble":    { "2026-12-23": { ride:true, tech:"Austin" },             /* Fri is Christmas */
                        "2026-12-30": { ride:true, tech:"Austin" } },
   "Chester Granard": { "2026-12-22": { ride:false }, "2026-12-23": { ride:true, tech:"Alex" },   /* Alex off Tue from 10:00 */
@@ -793,8 +795,8 @@ const SCHED_DAY_OVERRIDES = {
                        "2026-12-23": { ride:false, startAt:12, startNote:"PTO 8:00–12:00 (approved)" },
                        "2026-12-29": { ride:true, tech:"Caleb" }, "2026-12-30": { ride:false } },
   "Davis Diosdado":  { "2026-12-24": { rideEnd:12 } },                          /* techs half day Christmas Eve */
-  "Adam Weberg":     { "2026-12-24": { rideEnd:12 } },
-  "Javierre Milo":   { "2026-12-24": { rideEnd:12 } },
+  "Adam Weberg":     { "2026-12-24": { rideEnd:12 }, "2026-12-31": { rideEnd:12 } },
+  "Javierre Milo":   { "2026-12-24": { rideEnd:12 }, "2026-12-31": { rideEnd:12 } },
   /* Geoff 12/27 09:04: Trevor back Mon 12/28; Wed 12/30 sales meeting 8:00-9:00, One on One at 9:00, then the ride with Carter. */
   "Trevor Bohm":     { "2026-12-30": { ooAt:9 } }
 };
@@ -866,8 +868,39 @@ function schedMtg(p, d){
   if(o && o.pm) return { pm:true, at:o.at, to:o.to, label:o.label, text:o.text };
   return { at:8, label:(o && o.label) || "SALES MEETING 8:00", text:(o && o.text) || "Sales meeting 8:00–9:00" };
 }
-/* Plan for a day, with vacations applied on top of the normal schedule. */
+/* One-off blocks on one HCA's day: [from, to, block label, line]. Any open window they overlap is no longer bookable.
+   RISE 2.0 evaluations on Geoff's calendar (Geoff 12/27): Adam Tue 12/29 10:00, Samir Wed 12/30 11:00. */
+const SCHED_DAY_BLOCKS = {
+  "Adam Weberg":  { "2026-12-29": [10, 11, "RISE 2.0 EVAL WITH GEOFF 10:00", "RISE 2.0 evaluation with Geoff at 10:00."] },
+  "Samir Khoury": { "2026-12-30": [11, 12, "RISE 2.0 EVAL WITH GEOFF 11:00", "RISE 2.0 evaluation with Geoff at 11:00."] }
+};
+/* Half days: every working HCA is done at this hour (rides end then too; nothing opens after). Geoff 12/26 12:26: "Half day Thursday" (New Year's Eve). */
+const SCHED_DAY_END = { "2026-12-31": 12 };
 function schedPlan(p, d){
+  const pl = schedPlanB(p, d), end = SCHED_DAY_END[schedIso(d)];
+  if(!end || !pl.sh || pl.sh[1] <= end) return pl;
+  const blocks = pl.blocks.filter(b => b[2] !== "os" && b[0] < end).map(b => [b[0], Math.min(b[1], end), b[2], b[3]])
+    .filter(b => b[1] - b[0] >= (b[2] === "open" || b[2] === "after" ? 2 : 0.25));
+  const sh = [pl.sh[0], end], open = blocks.filter(b => b[2] === "open").length;
+  const lines = pl.lines.filter(l => !/appointment|Open after the ride|Full selling day/.test(l)).map(l => l.replace(/ride until [0-9:]+/, "ride until " + schedClock(end)));
+  lines.push("Half day — done at " + schedClock(end) + ".");
+  if(sh[0] > 7) blocks.unshift([7, sh[0], "os", ""]);
+  blocks.push([end, 19, "off", "HALF DAY · DONE " + schedClock(end)]);
+  return { blocks, book:Math.min(open, p.cap), lines, sh };
+}
+function schedPlanB(p, d){
+  const pl = schedPlanV(p, d), bk = (SCHED_DAY_BLOCKS[schedName(p)] || {})[schedIso(d)];
+  if(!bk || !pl.sh) return pl;
+  const [a, z, label, text] = bk, hit = b => (b[2] === "open" || b[2] === "after") && b[0] < z && a < b[1];
+  let put = false; const blocks = [];
+  pl.blocks.forEach(b => { if(!hit(b)) blocks.push(b); else if(!put){ blocks.push([a, z, "blk", label]); put = true; } });
+  if(!put) blocks.push([a, z, "blk", label]);
+  const open = blocks.filter(b => b[2] === "open" || b[2] === "after").length;
+  const lines = pl.lines.filter(l => l !== "Full selling day."); lines.push(text);
+  return { blocks, book:Math.min(pl.book, open), lines, sh:pl.sh };
+}
+/* Plan for a day, with vacations applied on top of the normal schedule. */
+function schedPlanV(p, d){
   const iso = schedIso(d), v = (SCHED_TIME_OFF[schedName(p)] || []).find(x => x.from <= iso && iso <= x.to);
   if(!v) return schedPlanCore(p, d);
   if(p.days.indexOf(d.getDay()) < 0 && !SCHED_HOLIDAYS[iso]) return schedPlanCore(p, d);
@@ -991,7 +1024,7 @@ function schedPlanCore(p, d){
 function schedFor(p, d){ const iso = schedIso(d); let out = p;
   (p.eff || []).filter(e => e.from <= iso).sort((a,b) => a.from < b.from ? -1 : 1).forEach(e => { out = Object.assign({}, out, e); });
   return out; }
-/* Week cell text in master-packet terms: ● selling, R tech ride, MTG / One on One, – off. */
+/* Week cell text in master-packet terms: ● selling, R tech ride, MTG / One on One / RISE evaluation, – off. */
 function schedPacketCell(p, d){
   const pl = schedPlan(schedFor(p, d), d);
   if(!pl.sh) return { kind:"off", text:"–", sub: pl.blocks[0] && pl.blocks[0][3] !== "DAY OFF" ? pl.blocks[0][3] : "", book:0 };
@@ -1005,10 +1038,14 @@ function schedPacketCell(p, d){
     else if(t.indexOf("TRAINING ") === 0) parts.push("TRN " + t.slice(9, t.indexOf("–")));
     else if(t.indexOf("TOWN HALL ") === 0) parts.push("TOWN HALL");
     else if(t.indexOf("ONE ON ONE WITH GEOFF ") === 0) parts.push("One on One " + t.replace("ONE ON ONE WITH GEOFF ",""));
+    else if(t.indexOf("RISE 2.0 EVAL WITH GEOFF ") === 0) parts.push("RISE " + t.replace("RISE 2.0 EVAL WITH GEOFF ",""));
   });
   const early = pl.sh[0] === 8 && pl.sh[1] === 16 && schedFor(p, d).crew === "eve";
-  const kind = parts.some(x => x[0] === "R") ? "ride" : parts.length ? "meet" : "sell";
-  return { kind, text: parts.length ? parts.join(" + ") : "●", sub: early ? "(8–4)" : "", book: pl.book };
+  /* Ride colour only for a real ride block (a "RISE" part is an evaluation, not a ride). */
+  const kind = pl.blocks.some(b => b[2] === "ride") ? "ride" : parts.length ? "meet" : "sell";
+  /* Half days show on the week cell, not only inside the day. */
+  const end = SCHED_DAY_END[schedIso(d)], half = end && pl.sh[1] === end ? "Half day · done " + schedClock(end) : "";
+  return { kind, text: parts.length ? parts.join(" + ") : "●", sub: early ? "(8–4)" : half, book: pl.book };
 }
 const schedAdd = (d,n) => new Date(d.getFullYear(), d.getMonth(), d.getDate()+n);
 const schedSun = d => schedAdd(d, -d.getDay());
